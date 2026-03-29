@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recipes: Taste vs Effort — nadinitahini</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #FAF7F2;
+    --warm-white: #FFF9F2;
+    --ink: #1C1A17;
+    --muted: #7A7260;
+    --accent: #C45B3A;
+    --accent-light: #F5E6DF;
+    --border: rgba(28,26,23,0.1);
+    --dot: #C45B3A;
+    --dot-hover: #8B3A22;
+  }
+
+  body {
+    background: var(--cream);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 860px;
+  }
+
+  .header {
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 500;
+    margin-bottom: 0.6rem;
+  }
+
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.7rem, 4vw, 2.4rem);
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink);
+    margin-bottom: 0.5rem;
+  }
+
+  .header h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .header p {
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.6;
+  }
+
+  .chart-wrapper {
+    background: var(--warm-white);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem 1.5rem 1.5rem;
+    position: relative;
+  }
+
+  .axis-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.4rem;
+    padding: 0 8px;
+  }
+
+  .axis-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .canvas-container {
+    position: relative;
+    width: 100%;
+    height: 480px;
+  }
+
+  /* Tooltip */
+  .custom-tooltip {
+    position: fixed;
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    max-width: 220px;
+    z-index: 100;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  }
+
+  .custom-tooltip.visible { opacity: 1; }
+
+  .tooltip-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    font-style: italic;
+    margin-bottom: 4px;
+    line-height: 1.35;
+  }
+
+  .tooltip-scores {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    font-weight: 300;
+    opacity: 0.75;
+    letter-spacing: 0.03em;
+  }
+
+  .tooltip-scores span b {
+    font-weight: 500;
+    opacity: 1;
+    color: #fff;
+  }
+
+  /* Quadrant legend */
+  .quadrant-legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 1.2rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .ql-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .ql-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+
+  .ql-item b {
+    color: var(--ink);
+    font-weight: 500;
+    display: block;
+    font-size: 12px;
+  }
+
+  .footer {
+    margin-top: 1.5rem;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  .footer a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 400;
+  }
+
+  @media (max-width: 500px) {
+    .canvas-container { height: 380px; }
+    .quadrant-legend { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="header">
+    <div class="header-label">Recipe Guide</div>
+    <h1>Taste vs <em>Effort</em></h1>
+    <p>Every recipe rated honestly — hover over a dot to see the dish. The further right, the tastier. The higher up, the more work.</p>
+  </div>
+
+  <div class="chart-wrapper">
+    <div class="canvas-container">
+      <canvas id="chart"></canvas>
+    </div>
+
+    <div class="quadrant-legend">
+      <div class="ql-item">
+        <div class="ql-dot" style="background:#639922;"></div>
+        <div><b>Easy wins</b>High taste, low effort — make these on a weeknight</div>
+      </div>
+      <div class="ql-item">
+        <div class="ql-dot" style="background:#C45B3A;"></div>
+        <div><b>Worth the effort</b>Demanding but truly rewarding</div>
+      </div>
+      <div class="ql-item">
+        <div class="ql-dot" style="background:#B4B2A9;"></div>
+        <div><b>Simple pleasures</b>Easy and decent — great for a quick fix</div>
+      </div>
+      <div class="ql-item">
+        <div class="ql-dot" style="background:#888780;"></div>
+        <div><b>Ambitious but average</b>Lots of work for middling results</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    All recipes by <a href="https://nadinitahini.com">nadinitahini.com</a>
+  </div>
+</div>
+
+<div class="custom-tooltip" id="tooltip">
+  <div class="tooltip-name" id="tt-name"></div>
+  <div class="tooltip-scores">
+    <span>Taste <b id="tt-taste"></b></span>
+    <span>Effort <b id="tt-effort"></b></span>
+  </div>
+</div>
+
+<script>
+const dishes = [
+  { label: "Burrata with chargrilled grapes and basil", x: 9, y: 10 },
+  { label: "Nutella, sesame and hazelnut rolls", x: 7, y: 8 },
+  { label: "Pumpkin soup", x: 8, y: 7.5 },
+  { label: "Gnocchi alla Romana", x: 6, y: 7 },
+  { label: "Roasted Butternut Squash with Lentils, Herbs, and Gorgonzola", x: 6.5, y: 7 },
+  { label: "Smoky creamy pasta with burnt aubergine and tahini", x: 7, y: 7 },
+  { label: "Puy lentils with aubergine, tomatoes and yoghurt", x: 8, y: 7 },
+  { label: "Curried Lentil", x: 9, y: 7 },
+  { label: "Mustardy cauliflower cheese", x: 8, y: 6.5 },
+  { label: "Pasta alla Norma", x: 8, y: 6 },
+  { label: "Roasted aubergine with curried yoghurt", x: 9, y: 6 },
+  { label: "Soba noodles with lime, cardamom and avocado", x: 7, y: 5 },
+  { label: "Brussels sprouts with tahini and black garlic", x: 7.5, y: 5 },
+  { label: "Stuffed courgettes with pine nuts salsa", x: 7, y: 3 },
+  { label: "Greens and chermoula potato pie", x: 6.5, y: 2 },
+];
+
+function getQuadrantColor(x, y) {
+  const highTaste = x >= 7.5, highEffort = y >= 6;
+  if (highTaste && highEffort) return '#C45B3A';
+  if (highTaste && !highEffort) return '#639922';
+  if (!highTaste && !highEffort) return '#B4B2A9';
+  return '#888780';
+}
+
+const tooltip = document.getElementById('tooltip');
+const ttName = document.getElementById('tt-name');
+const ttTaste = document.getElementById('tt-taste');
+const ttEffort = document.getElementById('tt-effort');
+
+const quadrantPlugin = {
+  id: 'quadrant',
+  beforeDraw(chart) {
+    const { ctx, chartArea: { left, right, top, bottom } } = chart;
+    const midX = chart.scales.x.getPixelForValue(7.5);
+    const midY = chart.scales.y.getPixelForValue(6);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(28,26,23,0.07)';
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(midX, top); ctx.lineTo(midX, bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, midY); ctx.lineTo(right, midY); ctx.stroke();
+    ctx.restore();
+  }
+};
+
+const chart = new Chart(document.getElementById('chart'), {
+  type: 'bubble',
+  plugins: [quadrantPlugin],
+  data: {
+    datasets: [{
+      data: dishes.map(d => ({
+        x: d.x, y: d.y, r: 9,
+        label: d.label,
+        bg: getQuadrantColor(d.x, d.y)
+      })),
+      backgroundColor(ctx) {
+        return ctx.raw?.bg + 'cc' || '#C45B3A99';
+      },
+      borderColor(ctx) {
+        return ctx.raw?.bg || '#C45B3A';
+      },
+      borderWidth: 1.5,
+      hoverRadius: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: { padding: { top: 16, right: 24, bottom: 8, left: 8 } },
+    plugins: {
+      legend: { display: false },
+      tooltip: { enabled: false }
+    },
+    onHover(event, elements) {
+      chart.canvas.style.cursor = elements.length ? 'pointer' : 'default';
+      if (elements.length) {
+        const d = elements[0].element.$context.raw;
+        ttName.textContent = d.label;
+        ttTaste.textContent = d.x;
+        ttEffort.textContent = d.y;
+        tooltip.classList.add('visible');
+        const x = event.native.clientX;
+        const y = event.native.clientY;
+        const tt = tooltip;
+        tt.style.left = (x + 14) + 'px';
+        tt.style.top = (y - 40) + 'px';
+        if (x + 250 > window.innerWidth) tt.style.left = (x - 230) + 'px';
+      } else {
+        tooltip.classList.remove('visible');
+      }
+    },
+    scales: {
+      x: {
+        min: 5.5,
+        max: 10,
+        title: {
+          display: true,
+          text: 'Taste →',
+          color: '#7A7260',
+          font: { family: "'DM Sans', sans-serif", size: 12, weight: '500' },
+          padding: { top: 10 }
+        },
+        ticks: {
+          color: '#B4B2A9',
+          font: { size: 11, family: "'DM Sans', sans-serif" },
+          stepSize: 0.5
+        },
+        grid: { color: 'rgba(28,26,23,0.05)' },
+        border: { color: 'rgba(28,26,23,0.12)' }
+      },
+      y: {
+        min: 1,
+        max: 11,
+        title: {
+          display: true,
+          text: 'Effort →',
+          color: '#7A7260',
+          font: { family: "'DM Sans', sans-serif", size: 12, weight: '500' },
+          padding: { bottom: 10 }
+        },
+        ticks: {
+          color: '#B4B2A9',
+          font: { size: 11, family: "'DM Sans', sans-serif" },
+          stepSize: 1
+        },
+        grid: { color: 'rgba(28,26,23,0.05)' },
+        border: { color: 'rgba(28,26,23,0.12)' }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
